@@ -65,15 +65,21 @@ test('固定電車に衝突したら、同一グループの3枠を次に乗れ�
   assert.match(delayTravel({ items: moved.items, groupId: 'trip', trips: [trips[2]], route, wake: 420 }).error, /ありません/);
 });
 
-test('日付をまたいでも当日と直近7日分の履歴を保持する', () => {
+test('翌日の予定を保持し、日付が変わったら当日の予定として引き継ぐ', () => {
   const now = new Date(2026, 0, 3, 1);
   const dates = previousDates(now, 9);
-  const records = Object.fromEntries([...dates, dateKey(now), '2026-01-04'].map(key => [key, { items: [] }]));
+  const records = Object.fromEntries([ ...dates, dateKey(now), '2026-01-05'].map(key => [key, { items: [] }]));
+  const tomorrow = { wake: 480, items: [event('class', 600, 90)] };
+  records['2026-01-04'] = tomorrow;
   const cleaned = cleanHistory(records, now);
-  assert.equal(Object.keys(cleaned).length, 8);
-  assert.deepEqual(Object.keys(cleaned).sort(), [dateKey(now), ...dates.slice(0, 7)].sort());
+  assert.equal(Object.keys(cleaned).length, 9);
+  assert.deepEqual(Object.keys(cleaned).sort(), [dateKey(now), '2026-01-04', ...dates.slice(0, 7)].sort());
   assert.ok('2025-12-27' in cleaned);
-  assert.equal(Object.keys(records).length, 11);
+  const nextDay = cleanHistory(cleaned, new Date(2026, 0, 4, 1));
+  assert.deepEqual(nextDay['2026-01-04'], tomorrow);
+  assert.ok('2026-01-03' in nextDay);
+  assert.ok(!('2025-12-27' in nextDay));
+  assert.equal(Object.keys(records).length, 12);
 });
 
 test('日付境界は24:00ちょうどまでで、玉突きが超える場合は延長全体を取り消す', () => {

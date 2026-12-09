@@ -169,12 +169,16 @@ export function dateKey(date = new Date()) {
   return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
 }
 
+export function tomorrowKey(date) {
+  return dateKey(new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1, 12));
+}
+
 export function previousDates(date, count = 7) {
   return Array.from({ length: count }, (_, index) =>
     dateKey(new Date(date.getFullYear(), date.getMonth(), date.getDate() - index - 1, 12)));
 }
 
 export function cleanHistory(days, today) {
-  const keep = new Set([dateKey(today), ...previousDates(today)]);
+  const keep = new Set([dateKey(today), tomorrowKey(today), ...previousDates(today)]);
   return Object.fromEntries(Object.entries(days).filter(([key]) => keep.has(key)));
 }

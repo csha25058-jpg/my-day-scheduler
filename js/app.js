@@ -1,7 +1,7 @@
 
 import {
   DAY_END, WAKE_TIMES, chronological, endOf, parseTime, formatTime, setWake, conflicts,
-  extendSchedule, parseTrips, validTrip, routeFor, planTravel, delayTravel, studyTotals, dateKey, previousDates
+  extendSchedule, parseTrips, validTrip, routeFor, planTravel, delayTravel, studyTotals, dateKey, tomorrowKey, previousDates
 } from './scheduler.js';
 import { ensureToday, initialDay, load, makeId, save } from './storage.js';
 
@@ -45,6 +45,7 @@ const selectOption = (value, label, selected = false) =>
 
 let date = new Date();
 let todayKey = dateKey(date);
+let selectedDay = 'today';
 let state = load(date);
 let direction = 'outbound';
 let mode = 'forward';
@@ -56,7 +57,9 @@ let editorHandler;
 let editorOpener;
 let toastTimer;
 
-const currentDay = () => state.days[todayKey];
+const activeDateKey = () => selectedDay === 'tomorrow' ? tomorrowKey(date) : todayKey;
+const dayLabel = () => selectedDay === 'tomorrow' ? '明日' : '今日';
+const currentDay = () => state.days[activeDateKey()];
 const settings = () => state.settings;
 const lastEnd = () => Math.max(currentDay().wake, ...currentDay().items.map(endOf));
 const route = () => routeFor(settings(), direction);
@@ -91,6 +94,7 @@ function refreshDate() {
   if (dialog.open) dialog.close();
   date = now;
   todayKey = dateKey(date);
+  selectedDay = 'today';
   ensureToday(state, date);
   historyKey = previousDates(date)[0];
   presetTime = '';
@@ -167,11 +171,18 @@ function timelineGap(start, end) {
     <div class="timeline-label"></div><div class="timeline-content">空き ${minutes(gap)}</div></div>`;
 }
 
+function dayPicker() {
+  return `<div class="segmented day-picker" role="group" aria-label="予定の日付">
+    ${button('今日', 'select-day', { value: 'today', pressed: selectedDay === 'today' })}
+    ${button('明日', 'select-day', { value: 'tomorrow', pressed: selectedDay === 'tomorrow' })}
+  </div>`;
+}
+
 function todayPage() {
   const day = currentDay();
-  return `<div class="page-heading"><div><p class="eyebrow">${niceDate(todayKey)}</p><h1>今日の予定</h1></div></div>
+  return `<div class="page-heading"><div><p class="eyebrow">${niceDate(activeDateKey())}</p><h1>${dayLabel()}の予定</h1></div>${dayPicker()}</div>
     <section class="hero"><div class="hero-art" aria-hidden="true"></div><div class="hero-content">
-      <label for="wake">今日の起床時間 <select id="wake">${WAKE_TIMES.map(time => selectOption(time, formatTime(time), time === day.wake)).join('')}</select></label>
+      <label for="wake">${dayLabel()}の起床時間 <select id="wake">${WAKE_TIMES.map(time => selectOption(time, formatTime(time), time === day.wake)).join('')}</select></label>
       <p>起床から60分の支度・食事を自動で追加</p>
     </div></section>
     <div class="dashboard">
@@ -199,7 +210,7 @@ function commutePage() {
   const preview = travelPreview
     ? `<div class="preview" aria-live="polite">${travelPreview.items.map(item =>
       `<p><strong class="num">${formatTime(item.start)}–${formatTime(endOf(item))}</strong>　${esc(item.title)}${item.memo ? `<br><span class="muted">${esc(item.memo)}</span>` : ''}</p>`).join('')}
-      <div class="button-row">${button('今日の予定に追加', 'place-travel', { kind: 'btn-primary' })}</div></div>`
+      <div class="button-row">${button(dayLabel() + 'の予定に追加', 'place-travel', { kind: 'btn-primary' })}</div></div>`
     : '';
   return `<div class="page-heading"><div><p class="eyebrow">${fromTo}</p><h1>通学ダイヤ</h1></div>
     <a class="btn btn-plain" href="${esc(maps.href)}" target="_blank" rel="noopener noreferrer">乗換案内を開く${icon('external')}</a></div>
@@ -208,7 +219,8 @@ function commutePage() {
       ${button('帰り（帰宅）', 'direction', { value: 'inbound', pressed: direction === 'inbound' })}
     </div>
     <div class="split"><section class="panel">
-      ${title('移動を計算', 'train')}<div class="segmented" role="group" aria-label="計算モード">
+      ${title('移動を計算', 'train')}${dayPicker()}
+      <div class="segmented" role="group" aria-label="計算モード">
         ${button('順算・出発から', 'mode', { value: 'forward', pressed: mode === 'forward' })}
         ${button('逆算・到着から', 'mode', { value: 'reverse', pressed: mode === 'reverse' })}
       </div>
@@ -261,8 +273,8 @@ function settingsPage() {
             <div class="list-row"><span>大学 ↔ 最寄り駅</span><strong>${set.schoolWalk}分</strong></div>
           </div>
         </section>
-        <section class="panel">${title('今日の予定', 'calendar')}
-          ${button('今日の予定をリセット', 'reset', { kind: 'btn-danger' })}</section>
+        <section class="panel">${title(dayLabel() + 'の予定', 'calendar')}
+          ${button(dayLabel() + 'の予定をリセット', 'reset', { kind: 'btn-danger' })}</section>
       </div>
       <div class="stack">
         <section class="panel">${title('教科リスト', 'book', button(icon('plus') + '追加', 'add-subject', { kind: 'btn-primary', labelText: '教科を追加' }))}
@@ -510,6 +522,15 @@ function calculateTravel() {
 
 const actions = {
   close: () => dialog.close(),
+  'select-day': value => {
+    if (value === selectedDay) return;
+    selectedDay = value;
+    state.days[activeDateKey()] ??= initialDay();
+    presetTime = '';
+    travelTime = '';
+    travelPreview = null;
+    render();
+  },
   'add-event': () => eventEditor(),
   'edit-event': id => eventEditor(currentDay().items.find(item => item.id === id)),
   done: id => updateItems(currentDay().items.map(item => item.id === id ? { ...item, done: !item.done } : item)),
@@ -554,13 +575,13 @@ const actions = {
   'add-preset': () => recordEditor('presets'),
   'edit-preset': id => recordEditor('presets', settings().presets.find(preset => preset.id === id)),
   'route-settings': routeEditor,
-  reset: () => showEditor('今日の予定をリセット',
-    '<p>今日の予定を削除し、起床時刻を07:00、予定を「支度・食事（60分）」に戻します。</p>',
+  reset: () => showEditor(dayLabel() + 'の予定をリセット',
+    '<p>' + dayLabel() + 'の予定を削除し、起床時刻を07:00、予定を「支度・食事（60分）」に戻します。</p>',
     () => () => {
       const fresh = initialDay();
-      state.days[todayKey] = fresh;
+      state.days[activeDateKey()] = fresh;
       updateItems(fresh.items);
-      showToast('今日の予定を初期化しました。');
+      showToast(dayLabel() + 'の予定を初期化しました。');
     }, { submitLabel: 'リセット' })
 };
 
@@ -588,7 +609,7 @@ document.addEventListener('click', event => {
 view.addEventListener('change', event => {
   if (refreshDate()) return;
   if (event.target.id === 'wake') {
-    state.days[todayKey] = setWake(currentDay(), Number(event.target.value), makeId());
+    state.days[activeDateKey()] = setWake(currentDay(), Number(event.target.value), makeId());
     updateItems(currentDay().items);
     $('#wake').focus({ preventScroll: true });
   }

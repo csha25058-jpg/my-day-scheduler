@@ -116,6 +116,7 @@ svg { display: block; width: 21px; height: 21px; flex: none; }
 .segmented { display: flex; gap: 4px; padding: 4px; border-radius: 13px; background: #f3eff8; margin-bottom: 13px; }
 .segmented .btn { flex: 1; background: transparent; color: var(--muted); }
 .segmented .btn[aria-pressed=true] { background: var(--surface); color: var(--accent-dark); box-shadow: var(--shadow); border-color: var(--line); }
+.page-heading .day-picker { width: 176px; margin-bottom: 0; }
 .label, .fields label:not(.checkbox) { display: grid; gap: 5px; font-size: .85rem; font-weight: 680; min-width: 0; }
 .fields { display: grid; gap: 12px; }
 .field-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }

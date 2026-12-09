@@ -1,5 +1,5 @@
 const PREFIX = 'hibi-shell:' + self.registration.scope + ':';
-const CACHE = PREFIX + 'v1';
+const CACHE = PREFIX + 'v2';
 const ASSETS = [
   './index.html', './styles.css', './js/scheduler.js', './js/storage.js', './js/app.js',
   './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png',
@@ -10,8 +10,11 @@ const assetUrls = new Set(ASSETS.map(path => new URL(path, scope).href));
 const shell = new URL('./index.html', scope).href;
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE).then(cache =>
-    cache.addAll(ASSETS.map(path => new Request(new URL(path, scope), { cache: 'reload' })))));
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    await cache.addAll(ASSETS.map(path => new Request(new URL(path, scope), { cache: 'reload' })));
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', event => {
